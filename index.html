@@ -1,0 +1,372 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Receipt Lottery Check</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+/* ui-ux-pro-max design system: Minimal single column · Vibrant & block-based · Fredoka / Nunito.
+   Orange is the brand block, blue marks matched digits and wins. 8px spacing rhythm. */
+:root {
+  --bg: #FFF7ED;
+  --surface: #FFFFFF;
+  --ink: #0F172A;
+  --ink-2: #475569;
+  --primary: #F97316;
+  --primary-ink: #0F172A;
+  --primary-deep: #C2410C;
+  --primary-soft: #FFEDD5;
+  --accent: #2563EB;
+  --accent-soft: #DBEAFE;
+  --muted: #F1F0F0;
+  --border: #FED7AA;
+  --danger: #DC2626;
+  --r-lg: 24px;
+  --r-md: 16px;
+  --dur: 220ms;
+  --ease: cubic-bezier(.2, .8, .2, 1);
+  --display: "Fredoka", "Nunito", system-ui, sans-serif;
+  --body: "Nunito", system-ui, -apple-system, sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #1A1410; --surface: #241C16; --ink: #FFF7ED; --ink-2: #D6C7B8;
+    --primary-soft: #3A2414; --accent: #7DA7FF; --accent-soft: #1B2747; --muted: #2E2620; --border: #4A3220;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #1A1410; --surface: #241C16; --ink: #FFF7ED; --ink-2: #D6C7B8;
+  --primary-soft: #3A2414; --accent: #7DA7FF; --accent-soft: #1B2747; --muted: #2E2620; --border: #4A3220;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0; min-height: 100dvh; background: var(--bg); color: var(--ink);
+  font-family: var(--body); font-size: 16px; line-height: 1.55;
+  padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) 48px max(16px, env(safe-area-inset-left));
+  -webkit-tap-highlight-color: transparent;
+}
+.wrap { width: 100%; max-width: 480px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px; }
+h1, h2 { font-family: var(--display); margin: 0; line-height: 1.15; }
+p { margin: 0; }
+.zh { font-weight: 600; opacity: .75; }
+
+/* top line */
+.top { display: flex; justify-content: space-between; align-items: center; gap: 12px; font-size: 14px; font-weight: 700; }
+.top .brand { display: flex; align-items: center; gap: 8px; font-family: var(--display); font-size: 18px; font-weight: 600; }
+.top .period { color: var(--ink-2); text-align: right; line-height: 1.3; }
+
+/* the orange block with the circles */
+.hero { background: var(--primary); color: var(--primary-ink); border-radius: var(--r-lg); padding: 28px 20px 24px; display: flex; flex-direction: column; align-items: center; gap: 20px; text-align: center; }
+.hero h1 { font-size: 28px; font-weight: 600; }
+.hero .sub { font-size: 15px; font-weight: 700; margin-top: 6px; }
+
+.pad { position: relative; display: flex; justify-content: center; gap: 12px; width: 100%; }
+.pad.eight { gap: 6px; }
+.slot {
+  width: 76px; height: 76px; border-radius: 50%; flex: none;
+  display: grid; place-items: center;
+  background: var(--surface); color: var(--ink);
+  font-family: var(--display); font-size: 40px; font-weight: 600; font-variant-numeric: tabular-nums;
+  box-shadow: inset 0 0 0 3px transparent;
+  transition: transform var(--dur) var(--ease), box-shadow var(--dur) var(--ease), background-color var(--dur) var(--ease), color var(--dur) var(--ease);
+}
+.pad.eight { gap: 5px; }
+.pad.eight .slot { width: 33px; height: 33px; font-size: 20px; }
+.pad.eight .slot:nth-of-type(6) { margin-left: 8px; }   /* gap between the 5 you type and the 3 already kept */
+@media (min-width: 420px) { .pad.eight .slot { width: 38px; height: 38px; font-size: 22px; } }
+@media (max-width: 350px) { .pad.eight .slot { width: 30px; height: 30px; font-size: 18px; } .pad.eight { gap: 4px; } }
+.slot.next { box-shadow: inset 0 0 0 3px var(--ink); }
+.slot.filled { transform: scale(1.04); }
+.slot.locked { background: var(--primary-soft); color: var(--primary-deep); }
+.slot.hit { background: var(--accent); color: #fff; }
+.slot.miss { background: var(--surface); color: var(--ink-2); }
+.pad.shake { animation: shake 320ms var(--ease); }
+@keyframes shake { 20%{transform:translateX(-6px)} 40%{transform:translateX(6px)} 60%{transform:translateX(-4px)} 80%{transform:translateX(3px)} }
+/* one real input sits on top of the circles: native numeric keyboard, paste and backspace all work */
+#code {
+  position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; border: 0;
+  font-size: 16px; color: transparent; background: transparent; caret-color: transparent; cursor: pointer;
+}
+.hint { font-size: 14px; font-weight: 700; }
+.hint:empty { display: none; }
+.back { font: inherit; font-size: 15px; font-weight: 800; color: var(--primary-ink); background: rgba(255,255,255,.35); border: 0; border-radius: 999px; padding: 0 18px; min-height: 44px; cursor: pointer; transition: background-color var(--dur) var(--ease), transform 120ms var(--ease); }
+.back:hover { background: rgba(255,255,255,.55); }
+.back:active { transform: scale(.96); }
+.back[hidden] { display: none; }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+.pad:focus-within .slot.next { box-shadow: inset 0 0 0 3px var(--ink), 0 0 0 4px rgba(255,255,255,.6); }
+
+/* result block */
+.result { border-radius: var(--r-lg); padding: 22px 20px; display: flex; flex-direction: column; gap: 6px; animation: rise var(--dur) var(--ease); }
+.result[hidden] { display: none; }
+@keyframes rise { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+.result .big { font-family: var(--display); font-size: 34px; font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.result .line { font-size: 16px; font-weight: 700; }
+.result .small { font-size: 15px; }
+.result.none { background: var(--muted); color: var(--ink); }
+.result.maybe { background: var(--primary-soft); color: var(--ink); border: 2px solid var(--border); }
+.result.maybe .big { color: var(--primary-deep); }
+.result.win { background: var(--accent); color: #fff; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .result.maybe .big { color: var(--primary); } }
+
+/* reference blocks */
+.card { background: var(--surface); border-radius: var(--r-lg); padding: 22px 20px; display: flex; flex-direction: column; gap: 14px; }
+.card h2 { font-size: 22px; font-weight: 600; }
+.nums { display: flex; flex-direction: column; gap: 10px; }
+.num-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.num-row .k { font-weight: 800; line-height: 1.25; }
+.num-row .k small { display: block; font-weight: 600; color: var(--ink-2); font-size: 13px; }
+.num-row .v { text-align: right; font-family: var(--display); font-size: 22px; font-weight: 500; letter-spacing: .04em; font-variant-numeric: tabular-nums; line-height: 1.3; }
+.num-row .v b { color: var(--accent); font-weight: 600; }
+.num-row .amt { display: block; font-family: var(--body); font-size: 13px; font-weight: 700; letter-spacing: 0; color: var(--ink-2); }
+.ladder { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+.ladder div { background: var(--primary-soft); border-radius: var(--r-md); padding: 10px 4px; text-align: center; font-size: 12px; font-weight: 700; line-height: 1.3; color: var(--ink); }
+.ladder b { display: block; font-family: var(--display); font-size: 16px; font-weight: 600; }
+.note { font-size: 14px; color: var(--ink-2); }
+.dates { background: var(--accent-soft); border-radius: var(--r-md); padding: 14px 16px; }
+.dates b { font-family: var(--display); font-size: 20px; font-weight: 600; display: block; }
+ul.steps { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 8px; }
+.where { display: flex; flex-direction: column; gap: 8px; }
+.where div { display: flex; gap: 12px; align-items: baseline; }
+.where b { flex: none; width: 96px; font-family: var(--display); font-weight: 600; }
+.say { display: flex; align-items: center; gap: 12px; background: var(--primary-soft); border-radius: var(--r-md); padding: 12px 16px; font-weight: 700; }
+.say span.zhbig { font-size: 28px; font-weight: 800; }
+footer { font-size: 13px; color: var(--ink-2); display: flex; flex-direction: column; gap: 6px; padding: 0 4px; }
+a { color: inherit; text-underline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <span class="brand">
+      <svg width="22" height="24" viewBox="0 0 22 26" aria-hidden="true"><path d="M1 1h20v23l-3.3-2-3.4 2-3.3-2-3.3 2-3.4-2L1 24z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M6 8h10M6 12h10M6 16h6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+      Receipt check
+    </span>
+    <span class="period">Sep–Oct 2026<br><span class="zh">115年 09-10月</span></span>
+  </header>
+
+  <main class="wrap">
+    <section class="hero" aria-labelledby="prompt">
+      <div>
+        <h1 id="prompt">Last 3 digits</h1>
+        <p class="sub" id="sub">Type the 3 digits at the end of the receipt number</p>
+      </div>
+      <div class="pad" id="pad">
+        <input id="code" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" maxlength="3"
+               aria-labelledby="prompt" aria-describedby="sub hint">
+      </div>
+      <p class="hint" id="hint" aria-live="polite"></p>
+      <button class="back" id="back" type="button" hidden>Start a new receipt</button>
+    </section>
+
+    <section class="result" id="result" aria-live="polite" hidden>
+      <span class="big" id="r-big"></span>
+      <span class="line" id="r-line"></span>
+      <span class="small" id="r-small"></span>
+    </section>
+
+    <section class="card" aria-labelledby="h-nums">
+      <h2 id="h-nums">Winning numbers <span class="zh">中獎號碼</span></h2>
+      <div class="nums" id="nums"></div>
+      <p class="note">Every other prize compares the end of your number with a first-prize number:</p>
+      <div class="ladder">
+        <div><b>7</b>digits<br>40,000</div>
+        <div><b>6</b>digits<br>10,000</div>
+        <div><b>5</b>digits<br>4,000</div>
+        <div><b>4</b>digits<br>1,000</div>
+        <div><b>3</b>digits<br>200</div>
+      </div>
+      <p class="note">Amounts in NT$. Special and grand prizes pay only when all 8 digits match. One receipt wins one prize, the biggest it matches.</p>
+    </section>
+
+    <footer>
+      <p>Not covered: Nov–Dec receipts (drawn 25 Jan 2027) and cloud-invoice prizes for phone-barcode receipts. Use the official 統一發票兌獎 app for those.</p>
+      <p>Numbers from Taiwan's Ministry of Finance, <a href="https://invoice.etax.nat.gov.tw/" target="_blank" rel="noopener">invoice.etax.nat.gov.tw</a> (<a href="https://www.etax.nat.gov.tw/etwmain/en/etw183w" target="_blank" rel="noopener">English</a>). Unofficial helper: double-check a big win on the official site.</p>
+    </footer>
+  </main>
+</div>
+
+<script>
+/*LOGIC-START*/
+const DRAW = {
+  special: "97606522",
+  grand: "76160702",
+  first: ["02096005", "28745017", "76740352"]
+};
+const TIERS = {
+  special: { name: "Special prize", zh: "特別獎", amount: 10000000 },
+  grand:   { name: "Grand prize",   zh: "特獎",   amount: 2000000 },
+  8: { name: "First prize", zh: "頭獎", amount: 200000 },
+  7: { name: "2nd prize",   zh: "二獎", amount: 40000 },
+  6: { name: "3rd prize",   zh: "三獎", amount: 10000 },
+  5: { name: "4th prize",   zh: "四獎", amount: 4000 },
+  4: { name: "5th prize",   zh: "五獎", amount: 1000 },
+  3: { name: "6th prize",   zh: "六獎", amount: 200 }
+};
+function suffixLen(a, b) {
+  let k = 0;
+  while (k < a.length && k < b.length && a[a.length - 1 - k] === b[b.length - 1 - k]) k++;
+  return k;
+}
+function checkNumber(raw) {
+  const digits = String(raw).replace(/\D/g, "");
+  if (digits.length === 8) {
+    if (digits === DRAW.special) return { kind: "full", digits, tier: TIERS.special, matched: 8, against: DRAW.special };
+    if (digits === DRAW.grand) return { kind: "full", digits, tier: TIERS.grand, matched: 8, against: DRAW.grand };
+    let best = 0, against = null;
+    for (const f of DRAW.first) { const k = suffixLen(digits, f); if (k > best) { best = k; against = f; } }
+    if (best >= 3) return { kind: "full", digits, tier: TIERS[best], matched: best, against };
+    return { kind: "full", digits, tier: null, matched: 0 };
+  }
+  if (digits.length === 3) {
+    const firstHit = DRAW.first.some(f => f.endsWith(digits));
+    const big = [];
+    if (DRAW.special.endsWith(digits)) big.push("special prize");
+    if (DRAW.grand.endsWith(digits)) big.push("grand prize");
+    if (firstHit) return { kind: "quick", digits, tier: TIERS[3], matched: 3, note: "first", big };
+    if (big.length) return { kind: "quick", digits, tier: null, matched: 3, note: "big", big };
+    return { kind: "quick", digits, tier: null, matched: 0, big };
+  }
+  return { kind: "error", digits };
+}
+/*LOGIC-END*/
+
+const $ = id => document.getElementById(id);
+const input = $("code"), pad = $("pad");
+const fmt = n => "NT$" + n.toLocaleString("en-US");
+
+// stage "three": typing the last 3. stage "five": the last 3 are kept, typing the first 5.
+// done = a result is on screen; the next digit typed starts a new receipt.
+let stage = "three", last3 = "", done = false, view = null;
+
+// Only first-prize numbers get their last 3 marked: that is the only place 3 digits win (NT$200).
+// Special and grand prize need all 8, so they are shown whole, in one colour.
+$("nums").innerHTML = [
+  ["Special prize", "特別獎", [DRAW.special], 10000000, false, "All 8 digits"],
+  ["Grand prize", "特獎", [DRAW.grand], 2000000, false, "All 8 digits"],
+  ["First prize", "頭獎", DRAW.first, 200000, true, "All 8 digits · last 3 = NT$200"]
+].map(([n, zh, list, a, mark, rule]) => `<div class="num-row"><span class="k">${n}<small>${zh}</small></span><span class="v">${
+  list.map(x => mark ? x.slice(0, 5) + "<b>" + x.slice(5) + "</b>" : x).join("<br>")}<span class="amt">${fmt(a)} · ${rule}</span></span></div>`).join("");
+
+function slots() {
+  const typed = input.value.replace(/\D/g, "");
+  const cells = [];
+  if (stage === "three") {
+    for (let i = 0; i < 3; i++) {
+      let cls = "slot", ch = typed[i] || "";
+      if (view) { ch = view.digits[i]; cls += view.cls; }
+      else if (ch) cls += " filled";
+      else if (i === typed.length) cls += " next";
+      cells.push(`<span class="${cls}" aria-hidden="true">${ch}</span>`);
+    }
+  } else {
+    for (let i = 0; i < 8; i++) {
+      let cls = "slot", ch;
+      if (i >= 5) { ch = last3[i - 5]; cls += view ? (view.hitFrom <= i ? " hit" : " locked") : " locked"; }
+      else {
+        ch = view ? view.digits[i] : (typed[i] || "");
+        if (view) cls += view.hitFrom <= i ? " hit" : " miss";
+        else if (ch) cls += " filled";
+        else if (i === typed.length) cls += " next";
+      }
+      cells.push(`<span class="${cls}" aria-hidden="true">${ch}</span>`);
+    }
+  }
+  pad.querySelectorAll(".slot").forEach(s => s.remove());
+  pad.insertAdjacentHTML("afterbegin", cells.join(""));
+  pad.classList.toggle("eight", stage === "five");
+}
+
+function showResult(cls, big, line, small) {
+  const r = $("result");
+  r.hidden = true; void r.offsetWidth;   // restart the rise animation
+  r.className = "result " + cls;
+  $("r-big").textContent = big; $("r-line").textContent = line; $("r-small").textContent = small;
+  r.hidden = false;
+}
+
+function setStage(s) {
+  stage = s;
+  input.value = "";
+  input.maxLength = s === "three" ? 3 : 5;
+  $("prompt").textContent = s === "three" ? "Last 3 digits" : "Now the first 5 digits";
+  $("sub").textContent = s === "three"
+    ? "Type the 3 digits at the end of the receipt number"
+    : `Ignore the 2 letters. We kept ${last3} for you.`;
+  $("back").hidden = s === "three";
+}
+
+function check() {
+  const typed = input.value.replace(/\D/g, "");
+  if (stage === "three") {
+    const r = checkNumber(typed);
+    done = true;
+    if (r.tier) {
+      last3 = typed; view = null; setStage("five"); $("hint").textContent = "";
+      showResult("maybe", "At least NT$200", "The last 3 match a first-prize number.",
+        "Type the first 5 digits above to see if it won more.");
+    } else if (r.note === "big") {
+      last3 = typed; view = null; setStage("five"); $("hint").textContent = "";
+      showResult("maybe", "Check all 8", `${typed} is the end of the ${r.big.join(" and ")} number.`,
+        "That prize needs all 8 digits. Type the first 5 above.");
+    } else {
+      view = { digits: typed, cls: " miss" };
+      $("hint").textContent = "Type the next receipt's digits to check again";
+      pad.classList.remove("shake"); void pad.offsetWidth; pad.classList.add("shake");
+      showResult("none", "No prize", `Nothing ends in ${typed}.`, "Most receipts don't win. On to the next one.");
+    }
+  } else {
+    const full = typed + last3;
+    const r = checkNumber(full);
+    done = true;
+    if (r.tier) {
+      view = { digits: full, hitFrom: 8 - r.matched };
+      showResult("win", "You won " + fmt(r.tier.amount),
+        `${r.tier.name} ${r.tier.zh}`,
+        (r.matched === 8 ? `All 8 digits match ${r.against}.` : `The last ${r.matched} digits match ${r.against}.`) +
+        " Keep the paper receipt and send it back to Taiwan; it must be claimed by 5 Mar 2027.");
+      if (navigator.vibrate) navigator.vibrate(40);
+    } else {
+      view = { digits: full, hitFrom: 99 };
+      showResult("none", "No prize", `${full} isn't the special or grand prize number.`,
+        "Those prizes need all 8 digits to match. On to the next one.");
+    }
+    $("hint").textContent = "Type the next receipt's last 3 digits";
+  }
+  if (view) input.value = "";   // the circles keep showing the result; the field is ready for the next receipt
+  slots();
+}
+
+function newReceipt() {
+  done = false; view = null; $("result").hidden = true; $("hint").textContent = "";
+  if (stage === "five") { last3 = ""; setStage("three"); }
+}
+input.addEventListener("input", () => {
+  let v = input.value.replace(/\D/g, "");
+  if (done && view) { newReceipt(); }      // a digit typed after a result starts a new receipt
+  else if (done) { done = false; }         // typing the first 5 after a 3-digit match
+  input.value = v.slice(0, input.maxLength);
+  slots();
+  if (input.value.length === input.maxLength) check();
+});
+input.addEventListener("keydown", e => {
+  if (e.key === "Backspace" && done && view) { newReceipt(); input.value = ""; slots(); e.preventDefault(); }
+});
+$("back").addEventListener("click", () => {
+  newReceipt(); last3 = ""; setStage("three"); slots(); input.focus();
+});
+setStage("three");
+slots();
+input.focus({ preventScroll: true });
+</script>
+</body>
+</html>
